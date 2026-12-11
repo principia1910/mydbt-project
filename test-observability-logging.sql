@@ -1,0 +1,24 @@
+-- 1. Test Parent DAG Run (SOURCE_NAME -> NULL)
+CALL CORPORATE_DB.OBSERVABILITY.SP_UPSERT_PIPELINE_RUN(
+    'test_parent_run_1', NULL::VARCHAR, 'parent_orchestrator_daily', 'daily', NULL::VARCHAR,
+    'SUCCESS', '2026-11-17T10:00:00+00:00', '2026-11-17T10:05:00+00:00'
+);
+
+-- 2. Test Level 2 Data Mart Child DAG Run (CURATED -> automatically stored as NULL)
+CALL CORPORATE_DB.OBSERVABILITY.SP_UPSERT_PIPELINE_RUN(
+    'test_parent_run_1__DATAMART', 'test_parent_run_1', 'child_dag_datamart', 'daily', 'CURATED',
+    'SUCCESS', '2026-11-17T10:03:00+00:00', '2026-11-17T10:05:00+00:00'
+);
+
+-- 3. Test Level 1 Task Run (auto-resolves 'pipe_bis_ingest' & 'SRC - RZ ADF TASK')
+CALL CORPORATE_DB.OBSERVABILITY.SP_UPSERT_PIPELINE_TASK_RUN(
+    'test_parent_run_1__BIS__stage_1', 'test_parent_run_1__BIS', 'daily', 'BIS', 1::INTEGER,
+    'SUCCESS', '2026-11-17T10:00:05+00:00', '2026-11-17T10:01:00+00:00'
+);
+
+-- Verify results and clean up test rows
+SELECT * FROM CORPORATE_DB.OBSERVABILITY.PIPELINE_RUN;
+SELECT * FROM CORPORATE_DB.OBSERVABILITY.PIPELINE_TASK_RUN;
+
+DELETE FROM CORPORATE_DB.OBSERVABILITY.PIPELINE_RUN WHERE PIPELINE_RUN_ID LIKE 'test_parent_run_1%';
+DELETE FROM CORPORATE_DB.OBSERVABILITY.PIPELINE_TASK_RUN WHERE TASK_RUN_ID LIKE 'test_parent_run_1%';
